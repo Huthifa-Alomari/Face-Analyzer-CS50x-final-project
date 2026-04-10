@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Results{% endblock %}
+
+{% block content %}
+<h2>Results</h2>
+
+<h3>✅ Clear</h3>
+{% for f in results["clear"] %}
+  <img src="{{ url_for('static', filename='uploads/' + f) }}">
+{% endfor %}
+
+<h3>⚠️ Uncertain</h3>
+{% for f in results["uncertain"] %}
+  <img src="{{ url_for('static', filename='uploads/' + f) }}">
+{% endfor %}
+
+<h3>❌ No Face</h3>
+{% for f in results["none"] %}
+  <img src="{{ url_for('static', filename='uploads/' + f) }}">
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,89 @@
+
+{% extends "base.html" %}
+{% block title %}Attempt{% endblock %}
+
+{% block content %}
+
+<div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+  <div>
+    <h2 style="margin:0;">Attempt</h2>
+    <p style="margin:6px 0 0 0; color:#666;">
+      {{ attempt.timestamp }} • ID: {{ attempt.id[:8] }}
+    </p>
+  </div>
+
+  <form action="/history/delete/{{ attempt.id }}" method="post">
+    <button type="submit" style="background:#ef4444; color:white; border:none; padding:10px 14px; border-radius:10px; cursor:pointer;">
+      Delete attempt
+    </button>
+  </form>
+</div>
+
+<hr style="margin:20px 0;">
+
+<!-- ✅ CLEAR -->
+<h3 class="section-title">
+  ✅ Face detected (clear)
+  <span class="badge clear">{{ attempt.images["clear"]|length }}</span>
+</h3>
+
+{% if attempt.images["clear"]|length > 0 %}
+<div class="grid">
+  {% for img in attempt.images["clear"] %}
+  <div class="card">
+    <img src="{{ url_for('static', filename='uploads/' + img) }}" alt="clear">
+    <div style="margin-top:8px; font-size:12px; color:#555; word-break:break-all;">
+      {{ img }}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p>No images in this category.</p>
+{% endif %}
+
+
+<!-- ⚠️ UNCERTAIN -->
+<h3 class="section-title">
+  ⚠️ Face detected (uncertain)
+  <span class="badge uncertain">{{ attempt.images["uncertain"]|length }}</span>
+</h3>
+
+{% if attempt.images["uncertain"]|length > 0 %}
+<div class="grid">
+  {% for img in attempt.images["uncertain"] %}
+  <div class="card">
+    <img src="{{ url_for('static', filename='uploads/' + img) }}" alt="uncertain">
+    <div style="margin-top:8px; font-size:12px; color:#555; word-break:break-all;">
+      {{ img }}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p>No images in this category.</p>
+{% endif %}
+
+
+<!-- ❌ NONE -->
+<h3 class="section-title">
+  ❌ No face detected
+  <span class="badge none">{{ attempt.images["none"]|length }}</span>
+</h3>
+
+{% if attempt.images["none"]|length > 0 %}
+<div class="grid">
+  {% for img in attempt.images["none"] %}
+  <div class="card">
+    <img src="{{ url_for('static', filename='uploads/' + img) }}" alt="none">
+    <div style="margin-top:8px; font-size:12px; color:#555; word-break:break-all;">
+      {{ img }}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p>No images in this category.</p>
+{% endif %}
+
+{% endblock %}

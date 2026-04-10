@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="panel">
+  <h2>New analysis</h2>
+  <form class="form-row" action="/analyze" method="post" enctype="multipart/form-data">
+    <input type="file" name="photos" multiple>
+    <button class="btn-primary" type="submit">Analyze</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>History</h2>
+  <div class="list">
+    {% for a in attempts %}
+    <div class="row">
+      <div>
+        <div><strong>{{ a.timestamp }}</strong></div>
+        <div class="meta">{{ a.total }} images</div>
+      </div>
+
+      <div class="actions">
+        <a class="btn btn-ghost" href="/attempt/{{ a.id }}">Open</a>
+        <form action="/history/delete/{{ a.id }}" method="post">
+          <button class="btn btn-danger" type="submit">Delete</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+      <p class="small">No previous attempts.</p>
+    {% endfor %}
+  </div>
+</div>
+
+{% endblock %}
