@@ -4,7 +4,7 @@
 <div class="panel">
   <h2>New analysis</h2>
   <form class="form-row" action="/analyze" method="post" enctype="multipart/form-data">
-    <input type="file" name="photos" multiple>
+    <input type="file" name="photos" accept=".png,.jpg,.jpeg,.webp" multiple required>
     <button class="btn-primary" type="submit">Analyze</button>
   </form>
 </div>
@@ -16,7 +16,7 @@
     <div class="row">
       <div>
         <div><strong>{{ a.timestamp }}</strong></div>
-        <div class="meta">{{ a.total }} images</div>
+        <div class="meta">{{ a.get("total", a.images.values()|map("length")|sum) }} images</div>
       </div>
 
       <div class="actions">

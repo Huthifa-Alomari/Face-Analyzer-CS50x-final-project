@@ -61,6 +61,7 @@ def analyze():
         "uncertain": [],
         "none": []
     }
+    faces = {}
 
     for f in files:
         if not f or f.filename == "":
@@ -79,12 +80,19 @@ def analyze():
         category = analysis["category"]
 
         results[category].append(unique_name)
+        faces[unique_name] = analysis["faces"]
+
+    total = sum(len(v) for v in results.values())
+    if total == 0:
+        return redirect(url_for("index"))
 
     # new Attempt 
     attempt = {
         "id": uuid.uuid4().hex,
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "images": results
+        "images": results,
+        "faces": faces,
+        "total": total
     }
 
     history = load_history()
