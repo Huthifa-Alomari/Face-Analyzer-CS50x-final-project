@@ -1,61 +1,132 @@
 # Face Analyzer
 
-#### Video Demo: <URL HERE>
+#### Video Demo: https://youtu.be/3Uma_fyPpWo
 
 #### Description:
 
-Face Analyzer is a web application built with Flask and OpenCV that allows a user to upload an image and automatically detect whether it contains a face, and if so, how prominent that face is within the frame.
+**Face Analyzer** is a web application built with **Python, Flask, and OpenCV** that checks uploaded photos for human faces and sorts each photo by how usable it is as a portrait. A user uploads one or more images, and the app places every image into one of three groups: **clear** (a large, well-framed face), **uncertain** (a small or distant face), or **no face**. It also shows how many faces were found in each image. Every analysis is saved with a date and time, so the user can reopen or delete past results from the History panel.
 
-The motivation behind this project was to explore computer vision in a practical, approachable way — combining a simple web interface with a classic face-detection algorithm (Haar Cascade classifiers) to produce a tool that's genuinely useful for quickly checking whether a photo is suitable as a clear headshot or profile picture.
+This is my final project for **CS50x: Harvard's Introduction to Computer Science**.
 
-## How it works
+| | |
+|---|---|
+| **Author** | Huthifa Alomari |
+| **GitHub** | [Huthifa-Alomari](https://github.com/Huthifa-Alomari) |
+| **edX** | huthifa_8 |
+| **Location** | Irbid, Jordan |
+| **Tech stack** | Python 3, Flask, OpenCV, Jinja2, HTML, CSS, JSON |
 
-1. The user selects an image file through the web interface and clicks "Analyze."
-2. The Flask backend (`app.py`) receives the uploaded file and passes it to the image analysis engine.
-3. `helpers/face_engine.py` uses OpenCV's pre-trained Haar Cascade classifier (`haarcascade_frontalface_default.xml`) to detect faces in the image.
-4. The detected face(s) are evaluated based on how much of the total image area the largest face occupies:
-   - **No face detected** → category: `none`
-   - **Face detected, occupying more than 10% of the image area** → category: `clear` (a close-up, usable headshot)
-   - **Face detected, but small relative to the image** → category: `uncertain` (a distant or partial face)
-5. The result page groups the images into the three categories and shows how many faces were found in each image. Each analysis is logged with a timestamp in the History panel, where past results can be reopened or deleted.
+---
 
-## File structure
+## Motivation
 
-- **`app.py`** — The main Flask application. Defines the routes for the home page, file upload/analysis endpoint, and history management (view/delete past analyses).
-- **`helpers/face_engine.py`** — Contains the core computer vision logic. Loads OpenCV's Haar Cascade face detector and exposes the `analyze_image()` function, which takes an image path and returns a dictionary with the detected face count and classification category.
-- **`templates/`** — HTML templates rendered by Flask (the upload form, results display, and history page), styled to give the app a clean, minimal interface.
-- **`static/css/`** — Stylesheet(s) controlling the visual design of the app.
-- **`data/`** — Stores analysis history and/or uploaded image records so past results can be revisited.
-- **`requirements.txt`** — Lists the Python dependencies needed to run the project: `flask`, `opencv-python`, and `numpy`. OpenCV is pinned below version 5, because OpenCV 5 removed the Haar Cascade face detector from the main package.
+Many websites and forms ask for a "clear photo of your face": job applications, ID cards, university portals, and profile pictures. People often upload photos where the face is too small, missing, or mixed with other people. I wanted to build a simple tool that checks this automatically, and I also wanted a practical way to learn computer vision. Face Analyzer combines a clean web interface with a classic face-detection algorithm to solve a real, everyday problem.
 
-## Design choices
+## Features
 
-I chose Haar Cascade classifiers over a deep-learning-based face detector (like a CNN model) because they are lightweight, require no GPU, and are fast enough to run in real time within a simple Flask app — appropriate for the scope of this project while still demonstrating a real computer vision pipeline from image upload to classification.
+- **Multiple-image upload:** analyze several photos in one attempt.
+- **Automatic face detection** with OpenCV's pre-trained Haar Cascade classifier.
+- **Three-level classification:** `clear`, `uncertain`, or `none`.
+- **Face count** for every image.
+- **Persistent history:** each attempt is saved with a timestamp and can be reopened or deleted later.
+- **Safe file handling:** an extension whitelist, `secure_filename`, and unique UUID file names.
+- **Clean, responsive interface** built with Jinja2 templates and custom CSS.
 
-I also chose to classify results into three categories (`none`, `uncertain`, `clear`) rather than a simple yes/no face detection, since this makes the tool more practically useful — for example, helping someone quickly judge whether a photo would work well as a profile picture, rather than just confirming a face exists somewhere in the frame.
+## How It Works
+
+1. The user selects one or more images on the home page and clicks **Analyze**.
+2. Flask (`app.py`) receives the files, checks each extension (`png`, `jpg`, `jpeg`, `webp`), and saves each file under a random UUID name in `static/uploads/`.
+3. Each saved image is passed to `analyze_image()` in `helpers/face_engine.py`, which:
+   - converts the image to grayscale,
+   - runs the Haar Cascade detector (`scaleFactor=1.1`, `minNeighbors=5`, `minSize=60×60`),
+   - measures how much of the image the **largest** detected face covers.
+4. The image is classified:
+
+   | Result | Rule | Meaning |
+   |---|---|---|
+   | `none` | No face detected | Not usable as a portrait |
+   | `clear` | Largest face covers **more than 10%** of the image | A close-up, usable headshot |
+   | `uncertain` | Face found, but it covers 10% or less | A distant, small, or group photo |
+
+5. The attempt (ID, timestamp, images per category, face counts, and total) is saved to `data/history.json`, and the user is redirected to the results page.
+
+## Project Structure
+
+```
+cs50-final_project/
+├── app.py                  # Flask app: routes, uploads, history storage
+├── helpers/
+│   └── face_engine.py      # OpenCV face detection and classification
+├── templates/
+│   ├── base.html           # Shared layout (header, navigation, stylesheet)
+│   ├── index.html          # Upload form and History panel
+│   ├── attempt.html        # Results of one attempt, grouped by category
+│   └── results.html        # Simple results view (earlier version)
+├── static/
+│   ├── css/style.css       # All styling
+│   └── uploads/            # Uploaded images (ignored by Git)
+├── data/
+│   └── history.json        # Saved history of all attempts
+├── requirements.txt        # Python dependencies
+└── README.md
+```
+
+### File details
+
+- **`app.py`**: The main Flask application. It defines four routes: `/` shows the upload form and history; `/analyze` (POST) validates, saves, and analyzes the uploaded files and stores a new attempt; `/attempt/<id>` shows the results of one attempt; `/history/delete/<id>` (POST) deletes an attempt. It also contains small helpers to load and save the JSON history file.
+- **`helpers/face_engine.py`**: The computer-vision core. It loads OpenCV's `haarcascade_frontalface_default.xml` once when the app starts and exposes `analyze_image(path)`, which returns a dictionary such as `{"category": "clear", "faces": 1}`. Keeping this logic separate from Flask makes it easy to test and to replace with a different detector later.
+- **`templates/`**: Jinja2 templates. `base.html` holds the shared layout, and the other pages extend it. `attempt.html` shows each image as a card with its file name and face count, grouped under colored badges.
+- **`static/css/style.css`**: Defines a consistent look with CSS variables for colors, rounded panels, image cards, and green, yellow, and red badges for the three categories.
+- **`data/history.json`**: A simple JSON "database" that stores every attempt.
+
+## Design Decisions
+
+**Haar Cascades instead of deep learning.** I chose OpenCV's Haar Cascade classifier over a neural-network detector because it is lightweight, needs no GPU or large model download, and is fast enough to respond instantly in a web request. For frontal portrait photos, which are the main use case, it works well. The trade-off is weaker detection of side profiles and faces in poor lighting.
+
+**Three categories instead of yes/no.** Knowing only that "a face exists" is not very useful. A group photo and a passport-style photo both contain faces, but only one is a good portrait. Comparing the size of the largest face with the size of the whole image gives a simple, explainable measure of how prominent the face is. After testing many photos, **10%** worked well to separate close-ups from distant shots.
+
+**JSON file instead of a SQL database.** The data is small and has a simple nested shape (attempts → categories → images), so a JSON file keeps the project easy to run with no database setup. For many users, SQLite would be the next step.
+
+**Security and robustness.** Uploaded file names are cleaned with Werkzeug's `secure_filename`, only image extensions are accepted, and every file gets a random UUID name, so uploads can never overwrite each other or escape the uploads folder. An upload with no valid images is ignored instead of creating an empty history entry.
+
+**Pinned OpenCV version.** `requirements.txt` uses `opencv-python<5`, because OpenCV 5 moved the Haar Cascade classifier out of the main package.
+
+## Installation and Usage
+
+**Requirements:** Python 3.10 or newer.
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/Huthifa-Alomari/cs50-final_project.git
+cd cs50-final_project
+
+# 2. Create and activate a virtual environment
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Run the app
+python app.py
+```
+
+Then open **http://127.0.0.1:5000** in your browser, choose one or more images, and click **Analyze**.
 
 ## Challenges
 
-One challenge was deciding how to tell a "good" face photo from a weak one. Haar Cascades only return rectangles, not a quality score, so I used the size of the largest face compared with the size of the whole image. After testing many photos, 10% of the image area was a simple threshold that separated close-up portraits from group photos and distant shots.
+The hardest part was turning detection into a judgment of quality. A Haar Cascade returns only rectangles, not a confidence score, so I had to design my own rule. I tested selfies, group photos, and landscapes to find a face-to-image ratio that matched what a person would call a "clear" photo. Another challenge was storing history without a database while keeping every attempt linked to its images. I solved this with UUIDs for both attempts and file names.
 
-Another challenge was keeping the history simple without a database. I store every attempt in `data/history.json` with a unique ID, a timestamp, the images in each category, and the face count for each image. Uploaded files are renamed with a random UUID, so two files with the same name never overwrite each other, and `secure_filename` plus an extension whitelist (png, jpg, jpeg, webp) protect the server from unsafe file names.
+## Future Improvements
 
-## Future improvements
+- Use a deep-learning detector (for example OpenCV's DNN or YuNet) for side faces and difficult lighting.
+- Draw boxes around detected faces on the result images.
+- Let users download only the "clear" photos as a ZIP file.
+- Move history to SQLite and add user accounts.
+- Add automated tests for `face_engine.py`.
 
-In the future I would like to add a deep-learning face detector for side faces, draw boxes around the faces found, and let the user download only the "clear" photos.
+## Acknowledgements
 
-## How to run it
-
-1. Clone the repository and navigate into the project folder.
-
-2. Create a virtual environment and activate it:
-        python -m venv venv
-        source venv/bin/activate
-   
-3. Install dependencies:
-        pip install -r requirements.txt
-   
-4. Run the app:
-        python app.py
-
-5. Open `http://127.0.0.1:5000` in your browser, upload an image, and click "Analyze."
+- [CS50x](https://cs50.harvard.edu/x/) by Harvard University, for the course and the inspiration.
+- [OpenCV](https://opencv.org/), for the pre-trained Haar Cascade face detector.
+- [Flask](https://flask.palletsprojects.com/), for the web framework.
