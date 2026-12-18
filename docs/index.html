@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Face Analyzer</title>
+  <meta name="description" content="Check photos for faces and sort them as clear, uncertain or no face. Runs in your browser with OpenCV.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand"><span>🧠</span> Face Analyzer</div>
+      <p class="subtitle">Upload photos and see which ones have a clear face. Everything runs in your browser, so your photos never leave your device.</p>
+    </div>
+
+    <div class="panel">
+      <h2>New analysis</h2>
+      <form class="form-row" id="form">
+        <input type="file" id="photos" accept=".png,.jpg,.jpeg,.webp" multiple required>
+        <button class="btn-primary" id="analyze" type="submit" disabled>Analyze</button>
+      </form>
+      <div class="status" id="status">Loading the face detector…</div>
+    </div>
+
+    <div class="panel hidden" id="results">
+      <div class="results-head">
+        <div>
+          <h2>Attempt</h2>
+          <div class="meta" id="results-meta"></div>
+        </div>
+        <button class="btn btn-danger" id="delete-current" type="button">Delete attempt</button>
+      </div>
+      <div id="groups" style="width:100%"></div>
+    </div>
+
+    <div class="panel">
+      <h2>History</h2>
+      <div class="list" id="history"></div>
+    </div>
+
+    <div class="footer">
+      Built with OpenCV (Haar Cascade) by Huthifa Alomari ·
+      <a href="https://github.com/Huthifa-Alomari/Face-Analyzer-CS50x-final-project">Source code and Flask version</a>
+    </div>
+  </div>
+
+  <script>
+  const GROUPS = [
+    { key: "clear", title: "✅ Face detected (clear)" },
+    { key: "uncertain", title: "⚠️ Face detected (uncertain)" },
+    { key: "none", title: "❌ No face detected" },
+  ];
+  const MAX_SIDE = 1600;      // big phone photos are scaled down first, for speed
+  const STORE_KEY = "face-analyzer-history";
+  const $ = (id) => document.getElementById(id);
+  let classifier = null;
+  let current = null;
+
+  // ---------- history (kept in this browser only) ----------
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; }
+  }
+  function saveHistory(list) {
+    while (true) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); return; }
+      catch {
+        if (list.length <= 1) return;   // storage full or blocked: keep it in memory only
+        list.pop();                     // drop the oldest attempt and try again
+      }
+    }
+  }
+  let history = loadHistory();
+
+  // ---------- OpenCV setup ----------
+  async function setupOpenCV() {
+    if (cv instanceof Promise) cv = await cv;
+    else if (!cv.Mat) await new Promise((r) => (cv.onRuntimeInitialized = r));
+    const xml = new Uint8Array(await (await fetch("haarcascade_frontalface_default.xml")).arrayBuffer());
+    cv.FS_createDataFile("/", "face.xml", xml, true, false, false);
+    classifier = new cv.CascadeClassifier();
+    if (!classifier.load("face.xml")) throw new Error("cascade not loaded");
+    $("analyze").disabled = false;
+    setStatus("Ready. Choose one or more photos.");
+  }
+  function setStatus(text, err = false) {
+    $("status").textContent = text;
+    $("status").className = "status" + (err ? " err" : "");
+  }
+
+  // ---------- image helpers ----------
+  function readImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
+      img.src = url;
+    });
+  }
+  function toCanvas(img, maxSide) {
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * scale);
+    c.height = Math.round(img.naturalHeight * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+  function thumbnail(img) {
+    const c = toCanvas(img, 320);
+    return c.toDataURL("image/jpeg", 0.75);
+  }
+
+  // Same rules as helpers/face_engine.py in the Flask app
+  function analyzeCanvas(canvas) {
+    const src = cv.imread(canvas);
+    const gray = new cv.Mat();
+    const faces = new cv.RectVector();
+    try {
+      cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+      classifier.detectMultiScale(gray, faces, 1.1, 5, 0, new cv.Size(60, 60), new cv.Size(0, 0));
+      const count = faces.size();
+      if (count === 0) return { category: "none", faces: 0 };
+      let largest = 0;
+      for (let i = 0; i < count; i++) {
+        const r = faces.get(i);
+        largest = Math.max(largest, r.width * r.height);
+      }
+      const ratio = largest / (canvas.width * canvas.height);
+      return { category: ratio > 0.10 ? "clear" : "uncertain", faces: count };
+    } finally {
+      src.delete(); gray.delete(); faces.delete();
+    }
+  }
+
+  // ---------- analyze ----------
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const files = [...$("photos").files].filter((f) => /\.(png|jpe?g|webp)$/i.test(f.name));
+    if (!files.length) { setStatus("Please choose PNG, JPG or WEBP images.", true); return; }
+    $("analyze").disabled = true;
+    const attempt = { id: crypto.randomUUID(), timestamp: new Date().toLocaleString(), images: [] };
+    for (let i = 0; i < files.length; i++) {
+      setStatus(`Analyzing ${i + 1} of ${files.length}…`);
+      await new Promise((r) => setTimeout(r));          // let the page repaint
+      try {
+        const img = await readImage(files[i]);
+        const result = analyzeCanvas(toCanvas(img, MAX_SIDE));
+        attempt.images.push({ name: files[i].name, thumb: thumbnail(img), ...result });
+      } catch {
+        attempt.images.push({ name: files[i].name, thumb: "", category: "none", faces: 0 });
+      }
+    }
+    history.unshift(attempt);
+    saveHistory(history);
+    $("photos").value = "";
+    $("analyze").disabled = false;
+    setStatus(`Done: ${files.length} image${files.length > 1 ? "s" : ""} analyzed.`);
+    showAttempt(attempt);
+    renderHistory();
+  });
+
+  // ---------- rendering ----------
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function showAttempt(attempt) {
+    current = attempt;
+    $("results").classList.remove("hidden");
+    $("results-meta").textContent = `${attempt.timestamp} • ID: ${attempt.id.slice(0, 8)}`;
+    const box = $("groups");
+    box.replaceChildren();
+    for (const g of GROUPS) {
+      const items = attempt.images.filter((x) => x.category === g.key);
+      const h = el("h3", "section-title", g.title + " ");
+      h.append(el("span", "badge " + g.key, String(items.length)));
+      box.append(h);
+      if (!items.length) { box.append(el("p", "empty", "No images in this category.")); continue; }
+      const grid = el("div", "grid");
+      for (const it of items) {
+        const card = el("div", "card");
+        if (it.thumb) { const im = el("img"); im.src = it.thumb; im.alt = g.key; card.append(im); }
+        card.append(el("div", "filename", it.name));
+        card.append(el("div", "faces", `Faces found: ${it.faces}`));
+        grid.append(card);
+      }
+      box.append(grid);
+    }
+    $("results").scrollIntoView({ behavior: "smooth" });
+  }
+  function deleteAttempt(id) {
+    history = history.filter((a) => a.id !== id);
+    saveHistory(history);
+    if (current && current.id === id) { current = null; $("results").classList.add("hidden"); }
+    renderHistory();
+  }
+  $("delete-current").addEventListener("click", () => current && deleteAttempt(current.id));
+
+  function renderHistory() {
+    const list = $("history");
+    list.replaceChildren();
+    if (!history.length) { list.append(el("p", "small", "No previous attempts.")); return; }
+    for (const a of history) {
+      const row = el("div", "row");
+      const info = el("div");
+      const when = el("div"); when.append(el("strong", "", a.timestamp)); info.append(when);
+      info.append(el("div", "meta", `${a.images.length} images`));
+      const actions = el("div", "actions");
+      const open = el("button", "btn btn-ghost", "Open");
+      open.type = "button"; open.onclick = () => showAttempt(a);
+      const del = el("button", "btn btn-danger", "Delete");
+      del.type = "button"; del.onclick = () => deleteAttempt(a.id);
+      actions.append(open, del);
+      row.append(info, actions);
+      list.append(row);
+    }
+  }
+  renderHistory();
+  </script>
+  <script async src="https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js"
+          onload="setupOpenCV().catch(() => setStatus('Could not load the face detector. Please refresh the page.', true))"
+          onerror="setStatus('Could not load the face detector. Check your connection and refresh.', true)"></script>
+</body>
+</html>

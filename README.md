@@ -1,8 +1,12 @@
 # Face Analyzer
 
-#### Video Demo: https://youtu.be/3Uma_fyPpWo
+> Flask + OpenCV web app that checks uploaded photos for faces and sorts them into clear, uncertain or no face. My final project for Harvard's CS50x.
 
-#### Description:
+**Live demo:** https://huthifa-alomari.github.io/Face-Analyzer-CS50x-final-project/
+
+The live demo is a browser version of the app, published with GitHub Pages. It runs the same OpenCV Haar Cascade detector and the same rules with OpenCV.js, so photos never leave the user's device. The full Flask version is in this repository and runs locally (see Installation).
+
+## Description
 
 **Face Analyzer** is a web application built with **Python, Flask, and OpenCV** that checks uploaded photos for human faces and sorts each photo by how usable it is as a portrait. A user uploads one or more images, and the app places every image into one of three groups: **clear** (a large, well-framed face), **uncertain** (a small or distant face), or **no face**. It also shows how many faces were found in each image. Every analysis is saved with a date and time, so the user can reopen or delete past results from the History panel.
 
@@ -53,7 +57,7 @@ Many websites and forms ask for a "clear photo of your face": job applications, 
 ## Project Structure
 
 ```
-cs50-final_project/
+Face-Analyzer-CS50x-final-project/
 ├── app.py                  # Flask app: routes, uploads, history storage
 ├── helpers/
 │   └── face_engine.py      # OpenCV face detection and classification
@@ -67,6 +71,7 @@ cs50-final_project/
 │   └── uploads/            # Uploaded images (ignored by Git)
 ├── data/
 │   └── history.json        # Saved history of all attempts
+├── docs/                   # Browser version for GitHub Pages (HTML, CSS, OpenCV.js)
 ├── requirements.txt        # Python dependencies
 └── README.md
 ```
@@ -97,8 +102,8 @@ cs50-final_project/
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/Huthifa-Alomari/cs50-final_project.git
-cd cs50-final_project
+git clone https://github.com/Huthifa-Alomari/Face-Analyzer-CS50x-final-project.git
+cd Face-Analyzer-CS50x-final-project
 
 # 2. Create and activate a virtual environment
 python -m venv venv
